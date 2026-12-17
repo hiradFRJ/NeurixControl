@@ -105,7 +105,7 @@ def image_tensor(data_url: str | None, config: ModelConfig):
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "loaded": model is not None,
+    return {"ok": True, "loaded": model is not None and ready_for_desktop_control,
             "checkpoint_loaded": model is not None, "ready": ready_for_desktop_control,
             "training_stage": training_stage, "model": "neurixcontrol-native", "device": DEVICE,
             "checkpoint": str(CHECKPOINT)}
