@@ -41,7 +41,7 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Publish GitHub Release v1.0.0
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v1.0.0
           target_commitish: a5894102f462e832476adf3482bc4b42d64899ec
