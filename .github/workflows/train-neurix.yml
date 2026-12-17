@@ -1,16 +1,22 @@
 name: Train Neurix Model
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/generate_neurix_bootstrap.py"
+      - "model/neurix_model/train.py"
+      - ".github/workflows/train-neurix.yml"
   workflow_dispatch:
     inputs:
       data_path:
-        description: "Path to a reviewed JSONL trace dataset committed to this repository"
+        description: "Reviewed JSONL dataset path; the default generates synthetic UI warm-up traces"
         required: true
-        default: "model/data/train.jsonl"
+        default: "model/data/bootstrap-traces.jsonl"
       epochs:
         description: "Training epochs"
         required: true
-        default: "3"
+        default: "1"
       batch_size:
         description: "Batch size"
         required: true
@@ -22,38 +28,97 @@ permissions:
 jobs:
   train:
     runs-on: windows-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
       - name: Install CPU training dependencies
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
           pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4,<3"
           pip install "fastapi>=0.115,<1" "uvicorn[standard]>=0.30,<1" "pillow>=10,<12"
-      - name: Validate training dataset
+
+      - name: Select and generate bootstrap dataset
         shell: pwsh
         env:
-          DATA_PATH: ${{ inputs.data_path }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DATA_PATH: ${{ inputs.data_path }}
+        run: |
+          if ($env:EVENT_NAME -eq "push") {
+            $dataPath = "model/data/bootstrap-traces.jsonl"
+          } else {
+            $dataPath = $env:INPUT_DATA_PATH
+          }
+          if ([string]::IsNullOrWhiteSpace($dataPath)) {
+            $dataPath = "model/data/bootstrap-traces.jsonl"
+          }
+          if ($dataPath -eq "model/data/bootstrap-traces.jsonl") {
+            python scripts/generate_neurix_bootstrap.py --output $dataPath
+          }
+          "DATA_PATH=$dataPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Validate training dataset
+        shell: pwsh
         run: |
           if (!(Test-Path $env:DATA_PATH)) { throw "Dataset not found: $env:DATA_PATH" }
           $env:PYTHONPATH = "model"
           python -m neurix_model.prepare_dataset --data $env:DATA_PATH
+
       - name: Train Neurix from random initialization
         shell: pwsh
         env:
-          DATA_PATH: ${{ inputs.data_path }}
-          EPOCHS: ${{ inputs.epochs }}
-          BATCH_SIZE: ${{ inputs.batch_size }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_EPOCHS: ${{ inputs.epochs }}
+          INPUT_BATCH_SIZE: ${{ inputs.batch_size }}
           PYTHONPATH: model
         run: |
-          python -m neurix_model.train --data $env:DATA_PATH --epochs ([int]$env:EPOCHS) --batch-size ([int]$env:BATCH_SIZE) --device cpu --output model/checkpoints/neurixcontrol.pt
-      - name: Upload trained checkpoint
+          if ($env:EVENT_NAME -eq "push" -or $env:DATA_PATH -eq "model/data/bootstrap-traces.jsonl") {
+            $epochs = 1
+            $batch = 1
+            python -m neurix_model.train --data $env:DATA_PATH --epochs $epochs --batch-size $batch --device cpu --hidden-size 64 --num-layers 2 --num-heads 4 --max-text-length 512 --training-stage synthetic-bootstrap --output model/checkpoints/neurixcontrol.pt
+          } else {
+            python -m neurix_model.train --data $env:DATA_PATH --epochs ([int]$env:INPUT_EPOCHS) --batch-size ([int]$env:INPUT_BATCH_SIZE) --device cpu --training-stage experimental --output model/checkpoints/neurixcontrol.pt
+          }
+
+      - name: Verify checkpoint and write training summary
+        shell: pwsh
+        env:
+          PYTHONPATH: model
+        run: |
+          @'
+          import json
+          import torch
+          from neurix_model.config import ModelConfig
+          from neurix_model.network import NeurixModel
+          path = "model/checkpoints/neurixcontrol.pt"
+          checkpoint = torch.load(path, map_location="cpu", weights_only=False)
+          model = NeurixModel(ModelConfig.from_dict(checkpoint["config"]))
+          model.load_state_dict(checkpoint["model"])
+          summary = {
+              "status": "checkpoint-load-ok",
+              "epoch": checkpoint.get("epoch"),
+              "examples": checkpoint.get("examples"),
+              "seed": checkpoint.get("seed"),
+              "parameter_count": sum(p.numel() for p in model.parameters()),
+              "config": checkpoint.get("config"),
+              "metadata": checkpoint.get("metadata", {}),
+              "note": "Synthetic bootstrap checkpoint only; not validated for real desktop control."
+          }
+          with open("model/checkpoints/training-summary.json", "w", encoding="utf-8") as f:
+              json.dump(summary, f, ensure_ascii=False, indent=2)
+          print(json.dumps(summary, ensure_ascii=False, indent=2))
+          '@ | python -
+
+      - name: Upload trained Neurix checkpoint
         uses: actions/upload-artifact@v4
         with:
           name: Neurix-Native-Checkpoint
-          path: model/checkpoints/neurixcontrol.pt
+          path: |
+            model/checkpoints/neurixcontrol.pt
+            model/checkpoints/training-summary.json
           if-no-files-found: error
           retention-days: 30
