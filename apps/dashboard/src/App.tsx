@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useState,type FormEvent} from "react";
 import {Activity,ArrowUpRight,Check,CheckCircle2,CircleStop,Command,Cpu,Eye,Monitor,MousePointer2,RefreshCw,ShieldCheck,X} from "lucide-react";
 import {api,type Task} from "./api";
 
@@ -11,7 +11,7 @@ export default function App(){
  useEffect(()=>{void checkHealth();const t=window.setInterval(()=>void checkHealth(),5000);return()=>window.clearInterval(t)},[]);
  useEffect(()=>{if(!task||!["running","waiting_approval"].includes(task.status))return;const t=window.setInterval(async()=>{try{setTask(await api.getTask(task.id))}catch(e){setError(String(e))}},1400);return()=>window.clearInterval(t)},[task?.id,task?.status]);
  const statusLabel=useMemo(()=>task?task.status.replace("_"," "):"Ready for a task",[task]);
- async function submitTask(e:React.FormEvent){e.preventDefault();if(!prompt.trim()||busy)return;setBusy(true);setError("");setScreen(null);try{setTask(await api.createTask(prompt.trim()));setPrompt("")}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
+ async function submitTask(e:FormEvent){e.preventDefault();if(!prompt.trim()||busy)return;setBusy(true);setError("");setScreen(null);try{setTask(await api.createTask(prompt.trim()));setPrompt("")}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  async function refreshScreen(){try{setScreen((await api.screen()).image_data_url);setError("")}catch(e){setError(e instanceof Error?e.message:String(e))}}
  async function perform(action:"approve"|"reject"|"stop"){if(!task)return;setBusy(true);setError("");try{setTask(action==="approve"?await api.approve(task):action==="reject"?await api.reject(task):await api.stop(task))}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  return <main className="shell">
