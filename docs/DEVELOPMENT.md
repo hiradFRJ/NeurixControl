@@ -11,9 +11,10 @@ py -3.11 -m venv .venv
 pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
-Set NEURIX_AI_BASE_URL, NEURIX_AI_API_KEY and NEURIX_AI_MODEL in engine/.env. Use a provider/model that supports both image input and tool calls. Optionally set NEURIX_API_TOKEN to a long random token.
+Set NEURIX_AI_BASE_URL, NEURIX_AI_API_KEY and NEURIX_AI_MODEL in engine/.env. Choose a provider/model that supports both image input and tool calls. Optionally set NEURIX_API_TOKEN to a long random token.
 
-Run from engine/:
+## Run the engine
+From engine/:
 ```powershell
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
@@ -26,8 +27,10 @@ npm run dev
 ```
 Open the local Vite URL (normally http://127.0.0.1:5173).
 
+If NEURIX_API_TOKEN is set, create apps/dashboard/.env.local with VITE_AGENT_TOKEN set to the same value before starting or building the dashboard. This token is embedded in the local UI bundle, so do not publish that bundle.
+
 ## Desktop
-Build the dashboard then start Electron:
+Build the dashboard, then install and start Electron:
 ```powershell
 cd apps/dashboard
 npm install
@@ -36,7 +39,7 @@ cd ../desktop
 npm install
 npm start
 ```
-For development, set NEURIX_DASHBOARD_URL=http://127.0.0.1:5173 before running Electron.
+Electron serves the dashboard on 127.0.0.1:4173 so the local API CORS policy works without granting broad file:// access. For development, set NEURIX_DASHBOARD_URL=http://127.0.0.1:5173 before running Electron.
 
 ## Tests
 ```powershell
