@@ -2,7 +2,7 @@
 
 NeurixControl is a local-first Windows desktop agent runtime with a native, from-scratch vision-language model architecture. The 1.0.0 release packages the desktop UI, local API engine, and model inference service.
 
-> **Model status:** the application/runtime is implemented, but this repository does not yet include a trained and evaluated model checkpoint. The app launches and clearly disables AI task execution until a valid checkpoint is installed. Version 1.0.0 must not be mistaken for a trained, production-capable computer-use model.
+> **Model status:** the training workflow now creates a small synthetic bootstrap checkpoint from 12 fabricated UI examples. It has not been evaluated on real desktop screens, so AI computer-use inference remains disabled. Version 1.0.0 is a research/runtime release, not a production-capable computer-use model.
 
 ## Project components
 - `model/`: native vision-language Transformer, byte tokenizer, dataset validator, trainer, and local inference server. It starts from random weights; no third-party pretrained weights are included.
@@ -16,7 +16,7 @@ GitHub Actions workflow **Build Windows App** produces:
 - `NeurixControl Setup 1.0.0.exe` — guided installer.
 - `NeurixControl 1.0.0.exe` — portable executable.
 
-The package includes the Electron UI and bundled Python engine/model services. When an evaluated checkpoint is present at build time, it is included. Without it, the application opens in model-unavailable mode and computer-use tasks remain disabled.
+The package includes the Electron UI and bundled Python engine/model services. The synthetic bootstrap checkpoint is included when the training workflow completes. The app reports that checkpoint as loaded but not evaluated, and computer-use tasks remain disabled until real-screen evaluation passes.
 
 Download the Windows package from the **NeurixControl-Windows-x64** artifact attached to the latest successful **Build Windows App** workflow run.
 
