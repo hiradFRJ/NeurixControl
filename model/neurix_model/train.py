@@ -17,13 +17,19 @@ def main():
     parser.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"], default="auto")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--hidden-size", type=int, default=256)
+    parser.add_argument("--num-layers", type=int, default=6)
+    parser.add_argument("--num-heads", type=int, default=8)
+    parser.add_argument("--max-text-length", type=int, default=1024)
+    parser.add_argument("--training-stage", default="experimental")
     args = parser.parse_args()
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     device = args.device
     if device == "auto":
         device = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
-    config = ModelConfig()
+    config = ModelConfig(hidden_size=args.hidden_size, num_layers=args.num_layers,
+                         num_heads=args.num_heads, max_text_length=args.max_text_length)
     dataset = AgentTraceDataset(args.data, config)
     loader = DataLoader(dataset, batch_size=max(1, args.batch_size), shuffle=True, collate_fn=collate_examples)
     model = NeurixModel(config).to(device)
@@ -57,7 +63,9 @@ def main():
             if step % 10 == 0:
                 print(f"epoch {epoch+1}/{args.epochs} step {step}/{len(loader)} loss={total/step:.4f}")
         checkpoint = {"config": config.to_dict(), "model": model.state_dict(), "optimizer": optimizer.state_dict(),
-                      "epoch": epoch + 1, "examples": len(dataset), "seed": args.seed}
+                      "epoch": epoch + 1, "examples": len(dataset), "seed": args.seed,
+                      "metadata": {"training_stage": args.training_stage,
+                                   "ready_for_desktop_control": False}}
         temp = output.with_suffix(output.suffix + ".tmp")
         torch.save(checkpoint, temp)
         temp.replace(output)
