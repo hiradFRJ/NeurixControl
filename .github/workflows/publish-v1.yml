@@ -36,7 +36,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.0
-          target_commitish: e036d37ee496f03f81550d723f233f6494caf5aa
+          target_commitish: a5894102f462e832476adf3482bc4b42d64899ec
           name: NeurixControl 1.0.0
           draft: false
           prerelease: false
