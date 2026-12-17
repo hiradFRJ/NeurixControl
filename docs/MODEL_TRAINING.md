@@ -2,13 +2,30 @@
 
 Neurix's model code lives in model/neurix_model. It is initialized from random weights and uses no third-party pretrained model parameters.
 
-Workflow:
-1. Prepare and review screenshot/task traces.
-2. Store examples as JSONL with instruction, response, and optional image path.
-3. Validate with python -m neurix_model.prepare_dataset.
-4. Train with python -m neurix_model.train.
-5. Run the model endpoint on 127.0.0.1:8100.
-6. Configure engine/.env to use the local endpoint.
-7. Evaluate on screenshots and tasks not used for training before using computer control.
+## What training needs
+A reviewed dataset of real or deliberately simulated desktop examples with:
+- `instruction`: the user's natural-language request and the relevant UI context.
+- `response`: the correct next-step answer or one permitted tool call.
+- `image`: a screenshot path relative to the JSONL file (strongly recommended for vision tasks).
 
-The first randomly initialized checkpoint is not expected to be capable. Hardware, data quality, dataset size, and held-out evaluation determine actual performance. The included trainer is a baseline, not a production training stack.
+A useful computer-use model cannot be trained from source code alone. Training requires examples, compute, held-out evaluation, and human review. Generic synthetic text examples cannot teach the model how to interpret arbitrary real desktop screenshots.
+
+## Local workflow
+Install dependencies, validate data, and train:
+```powershell
+cd model
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m neurix_model.prepare_dataset --data data/train.jsonl
+python -m neurix_model.train --data data/train.jsonl --epochs 3 --batch-size 1 --device auto --output checkpoints/neurixcontrol.pt
+```
+
+## GitHub Actions workflow
+The **Train Neurix Model** workflow can train a reviewed JSONL dataset already present in the repository. Open Actions → Train Neurix Model → Run workflow, specify the data path and training settings. It uploads a checkpoint artifact. The hosted runner uses CPU and is intended for small experiments, not large-scale pretraining.
+
+## Integration into Windows app
+Place the trained checkpoint at `model/checkpoints/neurixcontrol.pt` before running **Build Windows App**. The build workflow copies it into the installer. If no checkpoint exists, the app still launches but its AI task controls remain disabled.
+
+## Evaluation requirement
+The first random checkpoint is not expected to be capable. Validate with held-out screenshots and tasks not used for training. Measure correct screen interpretation, valid action selection, coordinates/action grounding, task completion, and safe refusal before enabling broader computer control.

@@ -9,6 +9,10 @@ node_modules/
 dist/
 out/
 release/
+artifacts/
+model/checkpoints/
+*.pt
+*.pth
 .DS_Store
 .vscode/
 .idea/

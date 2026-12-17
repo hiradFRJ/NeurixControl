@@ -1,1 +1,40 @@
-{"name":"neurixcontrol-desktop","private":true,"version":"0.1.0","description":"NeurixControl desktop shell","main":"main.cjs","scripts":{"start":"electron ."},"devDependencies":{"electron":"^33.2.1"}}
+{
+  "name": "neurixcontrol-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "NeurixControl - locally running computer-use AI agent",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "ir.neurix.control",
+    "productName": "NeurixControl",
+    "directories": { "output": "../../release" },
+    "files": ["main.cjs", "package.json"],
+    "extraResources": [
+      { "from": "../dashboard/dist", "to": "dashboard" },
+      { "from": "../../artifacts/windows/NeurixEngine", "to": "backend/NeurixEngine" },
+      { "from": "../../artifacts/windows/NeurixModel", "to": "backend/NeurixModel" },
+      { "from": "../../artifacts/windows/model-data", "to": "model-data", "filter": ["**/*"] }
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

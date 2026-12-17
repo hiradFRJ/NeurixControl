@@ -1,5 +1,6 @@
 from __future__ import annotations
 from typing import Any
+import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from .agent import AgentTask, runtime
@@ -24,8 +25,17 @@ def serialize_task(task:AgentTask)->dict[str,Any]:
 
 @app.get("/api/health")
 async def health():
+    model_loaded = False
+    try:
+        model_root = settings.ai_base_url.removesuffix("/v1")
+        async with httpx.AsyncClient(timeout=1.5) as client:
+            response = await client.get(model_root + "/health")
+            response.raise_for_status()
+            model_loaded = bool(response.json().get("loaded"))
+    except Exception:
+        model_loaded = False
     return {"ok":True,"service":"NeurixControl","version":"0.1.0",
-      "provider_configured":bool(settings.ai_api_key),"computer":system_info()}
+      "provider_configured":model_loaded,"model_loaded":model_loaded,"computer":system_info()}
 
 @app.get("/api/screen")
 async def get_screen():

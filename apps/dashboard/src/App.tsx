@@ -7,7 +7,7 @@ export default function App(){
  const [connection,setConnection]=useState<"checking"|"online"|"offline">("checking");
  const [providerReady,setProviderReady]=useState(false);const [machine,setMachine]=useState("Connecting…");
  const [screen,setScreen]=useState<string|null>(null);const [busy,setBusy]=useState(false);const [error,setError]=useState("");
- async function checkHealth(){try{const r=await api.health();setConnection("online");setProviderReady(r.provider_configured);setMachine(`${r.computer.platform} · ${r.computer.screen.width} × ${r.computer.screen.height}`)}catch{setConnection("offline");setMachine("Local agent unavailable")}}
+ async function checkHealth(){try{const r=await api.health();setConnection("online");setProviderReady(r.model_loaded);setMachine(`${r.computer.platform} · ${r.computer.screen.width} × ${r.computer.screen.height}`)}catch{setConnection("offline");setMachine("Local agent unavailable")}}
  useEffect(()=>{void checkHealth();const t=window.setInterval(()=>void checkHealth(),5000);return()=>window.clearInterval(t)},[]);
  useEffect(()=>{if(!task||!["running","waiting_approval"].includes(task.status))return;const t=window.setInterval(async()=>{try{setTask(await api.getTask(task.id))}catch(e){setError(String(e))}},1400);return()=>window.clearInterval(t)},[task?.id,task?.status]);
  const statusLabel=useMemo(()=>task?task.status.replace("_"," "):"Ready for a task",[task]);
@@ -22,13 +22,13 @@ export default function App(){
     <section className="intro"><div className="eyebrow"><span className="eyebrow-dot"/> PERSONAL COMPUTER AGENT</div><h1>Make your computer<br/><em>work with you.</em></h1><p className="lead">Describe the task. NeurixControl observes your desktop, plans the next step, and asks before changing anything.</p></section>
     <section className="status-grid">
      <div className="status-card"><div className="status-icon"><Cpu size={17}/></div><div><small>LOCAL ENGINE</small><strong>{connection==="online"?"Connected":"Not connected"}</strong></div><span className={`mini-dot ${connection}`}/></div>
-     <div className="status-card"><div className="status-icon"><Eye size={17}/></div><div><small>AI PROVIDER</small><strong>{providerReady?"Configured":"Needs setup"}</strong></div><span className={`mini-dot ${providerReady?"online":"offline"}`}/></div>
+     <div className="status-card"><div className="status-icon"><Eye size={17}/></div><div><small>NEURIX MODEL</small><strong>{providerReady?"Configured":"Needs setup"}</strong></div><span className={`mini-dot ${providerReady?"online":"offline"}`}/></div>
      <div className="status-card wide"><div className="status-icon"><Monitor size={17}/></div><div><small>THIS COMPUTER</small><strong>{machine}</strong></div></div>
     </section>
     <section className="main-grid">
      <div className="panel"><div className="panel-head"><div><div className="section-kicker">01 / TASK INPUT</div><h2>What should I do?</h2></div><span className="quiet-tag">NATURAL LANGUAGE</span></div>
-      <form onSubmit={submitTask}><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Example: Open Notepad and write a short project checklist…" maxLength={2000}/><div className="composer-foot"><span><ShieldCheck size={14}/> Actions require your approval</span><button className="primary-button" disabled={busy||connection!=="online"||!prompt.trim()}>{busy?"Working…":"Run task"} <ArrowUpRight size={16}/></button></div></form>
-      {!providerReady&&<div className="setup-note">Add your model provider key to <code>engine/.env</code>, then restart the local engine.</div>}{error&&<div className="error-note">{error}</div>}
+      <form onSubmit={submitTask}><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Example: Open Notepad and write a short project checklist…" maxLength={2000}/><div className="composer-foot"><span><ShieldCheck size={14}/> Actions require your approval</span><button className="primary-button" disabled={busy||connection!=="online"||!providerReady||!prompt.trim()}>{busy?"Working…":"Run task"} <ArrowUpRight size={16}/></button></div></form>
+      {!providerReady&&<div className="setup-note">Neurix model checkpoint is not installed yet. Train the native model and place neurixcontrol.pt in the app model folder.</div>}{error&&<div className="error-note">{error}</div>}
      </div>
      <div className="panel"><div className="panel-head"><div><div className="section-kicker">02 / LIVE ACTIVITY</div><h2>Agent activity</h2></div><span className={`task-state ${task?.status||"idle"}`}><i/>{statusLabel}</span></div>
       {!task?<div className="empty-state"><div className="empty-orbit"><MousePointer2 size={22}/></div><strong>No active task</strong><p>Your task plan and action history will appear here.</p></div>:
