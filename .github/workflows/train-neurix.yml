@@ -77,7 +77,7 @@ jobs:
           PYTHONPATH: model
         run: |
           if ($env:EVENT_NAME -eq "push" -or $env:DATA_PATH -eq "model/data/bootstrap-traces.jsonl") {
-            $epochs = 100
+            $epochs = 400
             $batch = 1
             python -m neurix_model.train --data $env:DATA_PATH --epochs $epochs --batch-size $batch --device cpu --hidden-size 64 --num-layers 2 --num-heads 4 --max-text-length 512 --training-stage synthetic-bootstrap --output model/checkpoints/neurixcontrol.pt
           } else {
