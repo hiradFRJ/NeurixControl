@@ -1,5 +1,5 @@
 from __future__ import annotations
-import json, uuid
+import asyncio, json, uuid
 from dataclasses import dataclass, field
 from typing import Any
 import httpx
@@ -23,6 +23,7 @@ class AgentTask:
     pending_action:dict[str,Any]|None=None
     steps:list[dict[str,Any]]=field(default_factory=list)
     step_count:int=0
+    stop_requested:bool=False
 
 class AgentRuntime:
     def __init__(self): self.tasks:dict[str,AgentTask]={}
@@ -31,7 +32,7 @@ class AgentRuntime:
         if not settings.ai_api_key: raise RuntimeError("Set NEURIX_AI_API_KEY in engine/.env before starting an AI task.")
         task=AgentTask(str(uuid.uuid4()),task_text,[{"role":"system","content":SYSTEM_PROMPT},{"role":"user","content":task_text}])
         self.tasks[task.id]=task
-        await self._advance(task)
+        asyncio.create_task(self._advance(task))
         return task
 
     async def _ask_model(self,task:AgentTask)->dict[str,Any]:
@@ -47,17 +48,19 @@ class AgentRuntime:
         return choices[0]["message"]
 
     async def _advance(self,task:AgentTask)->None:
+        if task.stop_requested: return
         task.status="running"
         try:
             while task.step_count<settings.max_steps and task.status=="running":
                 message=await self._ask_model(task)
+                if task.stop_requested or task.status=="stopped": return
                 task.messages.append(message)
                 calls=message.get("tool_calls") or []
                 if not calls:
                     task.result=message.get("content") or "Task finished."
                     task.status="completed"
                     return
-                # Ask for a single tool call at a time so every action has its own approval/result.
+                # One tool call per model turn makes approval and tool-result handling deterministic.
                 call=calls[0]
                 fn=call.get("function",{}); name=fn.get("name",""); call_id=call.get("id",str(uuid.uuid4()))
                 try:
@@ -69,6 +72,7 @@ class AgentRuntime:
                         task.status="waiting_approval"
                         return
                     result=await execute_tool(name,args)
+                    if task.stop_requested or task.status=="stopped": return
                     task.step_count+=1
                     task.steps.append({"tool":name,"status":"completed","result":self._safe_result(result)})
                     task.messages.append({"role":"tool","tool_call_id":call_id,"content":self._tool_content(result)})
@@ -77,6 +81,7 @@ class AgentRuntime:
                           {"type":"text","text":"Current desktop screenshot follows. Interpret only the visible UI."},
                           {"type":"image_url","image_url":{"url":result["image_data_url"]}}]})
                 except Exception as exc:
+                    if task.stop_requested or task.status=="stopped": return
                     task.messages.append({"role":"tool","tool_call_id":call_id,"content":json.dumps({"error":str(exc)})})
                     task.steps.append({"tool":name or "unknown","status":"error","result":str(exc)})
                     task.step_count+=1
@@ -84,9 +89,11 @@ class AgentRuntime:
                 task.status="completed"
                 task.result="Reached the configured step limit. Review the screen before continuing."
         except httpx.HTTPStatusError as exc:
-            task.status="failed"; task.result=f"Provider HTTP {exc.response.status_code}: {exc.response.text[:400]}"
+            if not task.stop_requested:
+                task.status="failed"; task.result=f"Provider HTTP {exc.response.status_code}: {exc.response.text[:400]}"
         except Exception as exc:
-            task.status="failed"; task.result=str(exc)
+            if not task.stop_requested:
+                task.status="failed"; task.result=str(exc)
 
     async def approve(self,task_id:str,approval_id:str|None)->AgentTask:
         task=self.get_task(task_id); pending=task.pending_action
@@ -101,7 +108,7 @@ class AgentRuntime:
             task.messages.append({"role":"tool","tool_call_id":pending["call_id"],"content":json.dumps({"error":str(exc)})})
             task.steps.append({"tool":pending["tool"],"status":"error","result":str(exc)})
         task.pending_action=None
-        await self._advance(task)
+        asyncio.create_task(self._advance(task))
         return task
 
     async def reject(self,task_id:str,approval_id:str|None)->AgentTask:
@@ -111,11 +118,12 @@ class AgentRuntime:
         task.messages.append({"role":"tool","tool_call_id":pending["call_id"],"content":json.dumps({"rejected":True,"reason":"User declined. Do not repeat this action."})})
         task.steps.append({"tool":pending["tool"],"status":"rejected","result":"User declined the action."})
         task.pending_action=None
-        await self._advance(task)
+        asyncio.create_task(self._advance(task))
         return task
 
     def stop(self,task_id:str)->AgentTask:
-        task=self.get_task(task_id); task.status="stopped"; task.pending_action=None; task.result="Stopped by the user."
+        task=self.get_task(task_id)
+        task.stop_requested=True; task.status="stopped"; task.pending_action=None; task.result="Stopped by the user."
         return task
 
     def get_task(self,task_id:str)->AgentTask:
