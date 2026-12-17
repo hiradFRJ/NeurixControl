@@ -20,13 +20,13 @@ def parse_tool_call(answer: str, tools: list[dict[str, Any]]) -> dict[str, Any] 
         if CLOSE_TAG in answer:
             raise ValueError("Unexpected tool-call closing tag")
         return None
-
+    if answer[:start].strip():
+        raise ValueError("Unexpected text before tool-call markup")
     if answer.find(OPEN_TAG, start + len(OPEN_TAG)) >= 0:
         raise ValueError("Multiple tool calls are not supported")
 
     body_start = start + len(OPEN_TAG)
     body = answer[body_start:].lstrip()
-    leading_whitespace = len(answer[body_start:]) - len(body)
     try:
         action, consumed = json.JSONDecoder().raw_decode(body)
     except json.JSONDecodeError as exc:
@@ -36,8 +36,8 @@ def parse_tool_call(answer: str, tools: list[dict[str, Any]]) -> dict[str, Any] 
     if not trailing.startswith(CLOSE_TAG):
         raise ValueError("Tool call is missing its closing tag")
     remainder = trailing[len(CLOSE_TAG):]
-    if OPEN_TAG in remainder or CLOSE_TAG in remainder:
-        raise ValueError("Unexpected extra tool-call markup")
+    if remainder.strip() or OPEN_TAG in remainder or CLOSE_TAG in remainder:
+        raise ValueError("Unexpected content after tool-call markup")
 
     if not isinstance(action, dict):
         raise ValueError("Tool call must be a JSON object")
