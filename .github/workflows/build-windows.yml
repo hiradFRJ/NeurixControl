@@ -10,17 +10,31 @@ on:
       - "docs/WINDOWS_BUILD.md"
       - ".github/workflows/build-windows.yml"
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Train Neurix Model"]
+    types: [completed]
   release:
     types: [published]
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
   package:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Download trained Neurix checkpoint
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: Neurix-Native-Checkpoint
+          path: model/checkpoints
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+          repository: ${{ github.repository }}
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
