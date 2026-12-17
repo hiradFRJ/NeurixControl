@@ -14,16 +14,21 @@ CHECKPOINT = Path(os.getenv("NEURIX_MODEL_CHECKPOINT", str(ROOT / "checkpoints" 
 DEVICE = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
 tokenizer = ByteTokenizer()
 model: NeurixModel | None = None
+training_stage = "missing"
+ready_for_desktop_control = False
 app = FastAPI(title="NeurixControl Native Model", version="0.1.0")
 
 @app.on_event("startup")
 async def startup():
-    global model
+    global model, training_stage, ready_for_desktop_control
     if CHECKPOINT.is_file():
         checkpoint = torch.load(CHECKPOINT, map_location=DEVICE, weights_only=False)
         loaded = NeurixModel(ModelConfig.from_dict(checkpoint["config"]))
         loaded.load_state_dict(checkpoint["model"])
         model = loaded.to(DEVICE).eval()
+        metadata = checkpoint.get("metadata") or {}
+        training_stage = str(metadata.get("training_stage", "legacy-unverified"))
+        ready_for_desktop_control = bool(metadata.get("ready_for_desktop_control", False))
 
 @app.middleware("http")
 async def loopback_only(request: Request, call_next):
@@ -83,13 +88,17 @@ def image_tensor(data_url: str | None, config: ModelConfig):
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "loaded": model is not None, "model": "neurixcontrol-native", "device": DEVICE,
+    return {"ok": True, "loaded": model is not None and ready_for_desktop_control,
+            "checkpoint_loaded": model is not None, "ready": ready_for_desktop_control,
+            "training_stage": training_stage, "model": "neurixcontrol-native", "device": DEVICE,
             "checkpoint": str(CHECKPOINT)}
 
 @app.post("/v1/chat/completions")
 async def chat_completions(payload: dict[str, Any]):
     if model is None:
-        raise HTTPException(status_code=503, detail="No trained Neurix checkpoint. Train the model first.")
+        raise HTTPException(status_code=503, detail="No Neurix checkpoint is installed. Train the model first.")
+    if not ready_for_desktop_control:
+        raise HTTPException(status_code=503, detail=f"Checkpoint stage '{training_stage}' has not passed desktop-control evaluation; task inference is disabled.")
     messages = payload.get("messages")
     if not isinstance(messages, list):
         raise HTTPException(status_code=400, detail="messages must be a list")
