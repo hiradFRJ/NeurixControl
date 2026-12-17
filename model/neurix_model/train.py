@@ -64,6 +64,7 @@ def main():
                 print(f"epoch {epoch+1}/{args.epochs} step {step}/{len(loader)} loss={total/step:.4f}")
         checkpoint = {"config": config.to_dict(), "model": model.state_dict(), "optimizer": optimizer.state_dict(),
                       "epoch": epoch + 1, "examples": len(dataset), "seed": args.seed,
+                      "epoch_loss": total / max(1, len(loader)),
                       "metadata": {"training_stage": args.training_stage,
                                    "ready_for_desktop_control": False}}
         temp = output.with_suffix(output.suffix + ".tmp")
