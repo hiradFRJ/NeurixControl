@@ -16,7 +16,7 @@ tokenizer = ByteTokenizer()
 model: NeurixModel | None = None
 training_stage = "missing"
 ready_for_desktop_control = False
-app = FastAPI(title="NeurixControl Native Model", version="0.1.0")
+app = FastAPI(title="NeurixControl Native Model", version="1.0.0")
 
 @app.on_event("startup")
 async def startup():
