@@ -9,7 +9,7 @@ from .config import settings
 from .schemas import CreateTaskRequest, TaskActionRequest, TaskSnapshot
 from .security import enforce_local_access
 
-app=FastAPI(title="NeurixControl Local Agent",version="0.1.0")
+app=FastAPI(title="NeurixControl Local Agent",version="1.0.0")
 app.add_middleware(CORSMiddleware,allow_origins=[
  "http://127.0.0.1:5173","http://localhost:5173","http://127.0.0.1:4173","http://localhost:4173"],
  allow_credentials=False,allow_methods=["GET","POST","OPTIONS"],allow_headers=["Authorization","Content-Type"])
@@ -26,16 +26,23 @@ def serialize_task(task:AgentTask)->dict[str,Any]:
 @app.get("/api/health")
 async def health():
     model_loaded = False
+    model_checkpoint_loaded = False
+    model_training_stage = "missing"
     try:
         model_root = settings.ai_base_url.removesuffix("/v1")
         async with httpx.AsyncClient(timeout=1.5) as client:
             response = await client.get(model_root + "/health")
             response.raise_for_status()
-            model_loaded = bool(response.json().get("loaded"))
+            model_health = response.json()
+            model_loaded = bool(model_health.get("loaded"))
+            model_checkpoint_loaded = bool(model_health.get("checkpoint_loaded", model_loaded))
+            model_training_stage = str(model_health.get("training_stage", "unknown"))
     except Exception:
         model_loaded = False
-    return {"ok":True,"service":"NeurixControl","version":"0.1.0",
-      "provider_configured":model_loaded,"model_loaded":model_loaded,"computer":system_info()}
+    return {"ok":True,"service":"NeurixControl","version":"1.0.0",
+      "provider_configured":model_loaded,"model_loaded":model_loaded,
+      "model_checkpoint_loaded":model_checkpoint_loaded,"model_training_stage":model_training_stage,
+      "computer":system_info()}
 
 @app.get("/api/screen")
 async def get_screen():
