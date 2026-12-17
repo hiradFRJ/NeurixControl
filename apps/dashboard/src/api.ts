@@ -9,7 +9,7 @@ async function request<T>(path:string,init?:RequestInit):Promise<T>{
  return body as T;
 }
 export const api={
- health:()=>request<{ok:boolean;provider_configured:boolean;model_loaded:boolean;computer:{platform:string;screen:{width:number;height:number}}}>("/api/health"),
+ health:()=>request<{ok:boolean;provider_configured:boolean;model_loaded:boolean;model_checkpoint_loaded:boolean;model_training_stage:string;computer:{platform:string;screen:{width:number;height:number}}}>("/api/health"),
  createTask:(task:string)=>request<Task>("/api/tasks",{method:"POST",body:JSON.stringify({task})}),
  getTask:(id:string)=>request<Task>(`/api/tasks/${id}`),
  approve:(task:Task)=>request<Task>(`/api/tasks/${task.id}/approve`,{method:"POST",body:JSON.stringify({approval_id:task.pending_action?.approval_id})}),
