@@ -1,0 +1,1 @@
+{"name":"neurixcontrol-desktop","private":true,"version":"0.1.0","description":"NeurixControl desktop shell","main":"main.cjs","scripts":{"start":"electron ."},"devDependencies":{"electron":"^33.2.1"}}

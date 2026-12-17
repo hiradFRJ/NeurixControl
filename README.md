@@ -1,41 +1,70 @@
 # NeurixControl
 
-NeurixControl is a local-first computer-use AI agent for Windows, with an Electron desktop client and a browser dashboard.
+A local-first computer-use AI agent for Windows, with a Python engine, Electron desktop app, and web dashboard.
 
-> Early development / MVP scaffold. The first release is intentionally approval-gated and loopback-only.
+> Status: MVP foundation. This is a supervised prototype; review each proposed computer action before approving it.
 
-## Project goals
-
+## MVP capabilities
 - Natural-language task input.
-- Observe the desktop through screenshots.
-- Use explicit computer-control tools (mouse, keyboard, scrolling, app launch).
-- Plan tasks in small steps and verify after each action.
-- Require confirmation before sensitive actions.
-- Keep the local computer-control service bound to localhost by default.
-- Offer both a desktop client and a web dashboard.
+- OpenAI-compatible vision model + tool calling.
+- Desktop screenshots for visual reasoning.
+- Approval-gated mouse clicks, text paste, shortcuts, scrolling, app launch, and browser navigation.
+- Task status, action history, stop control, and screen preview.
 
-## Safety model
+## Safety
+- No arbitrary shell/terminal execution tool.
+- Every computer-changing action needs user approval.
+- Local API binds to 127.0.0.1 and rejects non-loopback clients.
+- Optional API bearer token via NEURIX_API_TOKEN.
+- Electron renderer is sandboxed with context isolation and no Node integration.
+- Never commit provider keys; keep them in engine/.env.
+- Use only on computers and accounts you own or have permission to control.
 
-NeurixControl is designed for transparent, user-supervised operation:
-- The agent cannot run arbitrary shell commands.
-- Tool calls are validated against a small allowlist.
-- Destructive or externally consequential actions must be approved by the user.
-- The user can pause or stop an active task.
-- The local API is not exposed to the LAN by default.
-- Never store provider API keys in the renderer or commit them to Git.
+## Layout
+- engine/: FastAPI service, agent loop, computer adapter and safety gates.
+- apps/dashboard/: React + TypeScript web dashboard.
+- apps/desktop/: Electron desktop shell.
+- docs/: setup, architecture and security notes.
+- .github/workflows/: CI.
 
-## Repository layout
+## Windows quick start
+1. Install Python 3.11+ and Node.js 20+.
+2. Install engine dependencies:
+   ```powershell
+   cd engine
+   py -3.11 -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+   Copy-Item .env.example .env
+   ```
+3. Edit engine/.env with a vision-capable model API key, base URL and model that supports OpenAI-style tool calling.
+4. Start the engine from engine/:
+   ```powershell
+   uvicorn app.main:app --host 127.0.0.1 --port 8000
+   ```
+5. In another terminal:
+   ```powershell
+   cd apps/dashboard
+   npm install
+   npm run dev
+   ```
+6. Open the Vite URL (normally http://127.0.0.1:5173).
 
-- `engine/`: Python FastAPI agent service, planning, tool registry and computer adapters.
-- `apps/desktop/`: Electron desktop application.
-- `apps/dashboard/`: browser dashboard.
-- `docs/`: architecture and development guide.
-- `.github/workflows/`: CI checks.
+## Desktop app
+Build the dashboard, then run Electron:
+```powershell
+cd apps/dashboard
+npm install
+npm run build
+cd ../desktop
+npm install
+npm start
+```
 
-## Quick start
+See docs/DEVELOPMENT.md for configuration and troubleshooting.
 
-See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup instructions.
+## MVP limitations
+Task state is in-memory and resets on restart. The dashboard and local engine are intended to run on the same computer. Provider must support image input and tool calling. This is not yet a production release; validate on a test environment first.
 
-## Current status
-
-The repository starts with the MVP foundation. Live computer control requires installing the Python dependencies and running the local agent on the Windows machine that should be controlled.
+## License
+MIT. See LICENSE.
