@@ -56,7 +56,7 @@ jobs:
 
             This release includes the desktop installer and portable executable.
 
-            **Important model status:** this build does not contain a trained Neurix checkpoint. The desktop app and local services can launch, but AI computer-use tasks remain disabled until a reviewed dataset is used to train and evaluate a checkpoint. Do not treat the random-initialized model as a working autonomous agent.
+            **Important model status:** this build includes a small synthetic bootstrap checkpoint trained on simulated demo interfaces. It has not passed evaluation on real desktop screens, so AI computer-use inference remains disabled. Do not treat this experimental checkpoint as a general or autonomous desktop-control model.
 
             The release assets include SHA256 checksums. The app is currently unsigned, so Windows SmartScreen may show an unsigned-app warning.
           files: |
