@@ -38,6 +38,16 @@ class ToolCallParserTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_tool_call('<tool_call>{"name":"open_app","arguments":{}}', TOOLS)
 
+    def test_prefix_text_is_rejected(self):
+        text = 'I will do that. <tool_call>{"name":"open_app","arguments":{}}</tool_call>'
+        with self.assertRaises(ValueError):
+            parse_tool_call(text, TOOLS)
+
+    def test_trailing_text_is_rejected(self):
+        text = '<tool_call>{"name":"open_app","arguments":{}}</tool_call>extra'
+        with self.assertRaises(ValueError):
+            parse_tool_call(text, TOOLS)
+
 
 if __name__ == "__main__":
     unittest.main()
