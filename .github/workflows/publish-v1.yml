@@ -22,7 +22,8 @@ jobs:
         github.event.workflow_run.head_sha == 'c1cb63f6dbbfb27549f71017bfef2ea2ec76465a' ||
         github.event.workflow_run.head_sha == 'b961db8917e4a417c833417415a8092c2fd7794f' ||
         github.event.workflow_run.head_sha == 'e036d37ee496f03f81550d723f233f6494caf5aa' ||
-        github.event.workflow_run.head_sha == 'b24f4df637fe4d09063f6568052a3def78478407'
+        github.event.workflow_run.head_sha == 'b24f4df637fe4d09063f6568052a3def78478407' ||
+        github.event.workflow_run.head_sha == '95e8ff9adcc319436738588ab4d859c23395a2af'
       )
     runs-on: ubuntu-latest
     steps:
@@ -45,7 +46,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v1.0.0
-          target_commitish: 0c8cfaf86ce76b804a4b1e8b1a564c4ebe579056
+          target_commitish: 95e8ff9adcc319436738588ab4d859c23395a2af
           name: NeurixControl 1.0.0
           draft: false
           prerelease: false
