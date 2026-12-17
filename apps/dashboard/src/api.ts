@@ -1,8 +1,9 @@
 export type TaskStatus="running"|"waiting_approval"|"completed"|"failed"|"stopped";
 export type Task={id:string;task:string;status:TaskStatus;result:string|null;pending_action:{approval_id:string;tool:string;arguments:Record<string,unknown>;summary:string}|null;steps:Array<{tool:string;status:string;result:unknown}>};
 const BASE=(import.meta.env.VITE_AGENT_URL||"http://127.0.0.1:8000").replace(/\/$/,"");
+const TOKEN=import.meta.env.VITE_AGENT_TOKEN||"";
 async function request<T>(path:string,init?:RequestInit):Promise<T>{
- const response=await fetch(BASE+path,{...init,headers:{"Content-Type":"application/json",...(init?.headers||{})}});
+ const response=await fetch(BASE+path,{...init,headers:{"Content-Type":"application/json",...(TOKEN?{Authorization:`Bearer ${TOKEN}`}:{}),...(init?.headers||{})}});
  const body=await response.json().catch(()=>({}));
  if(!response.ok) throw new Error(body.detail||`Request failed (${response.status})`);
  return body as T;
