@@ -1,4 +1,4 @@
-name: Publish NeurixControl 1.0.0
+name: Publish NeurixControl 1.0.1
 
 on:
   workflow_run:
@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: publish-neurixcontrol-v1.0.0
+  group: publish-neurixcontrol-v1.0.1
   cancel-in-progress: false
 
 jobs:
@@ -18,16 +18,11 @@ jobs:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_branch == 'main' &&
-      (
-        github.event.workflow_run.head_sha == 'c1cb63f6dbbfb27549f71017bfef2ea2ec76465a' ||
-        github.event.workflow_run.head_sha == 'b961db8917e4a417c833417415a8092c2fd7794f' ||
-        github.event.workflow_run.head_sha == 'e036d37ee496f03f81550d723f233f6494caf5aa' ||
-        github.event.workflow_run.head_sha == 'b24f4df637fe4d09063f6568052a3def78478407' ||
-        github.event.workflow_run.head_sha == '95e8ff9adcc319436738588ab4d859c23395a2af'
-      )
+      github.event.workflow_run.event == 'workflow_run' &&
+      github.event.workflow_run.head_commit.message == 'Prepare NeurixControl 1.0.1 release'
     runs-on: ubuntu-latest
     steps:
-      - name: Download the 1.0.0 Windows binaries
+      - name: Download the tested Windows binaries
         uses: actions/download-artifact@v4
         with:
           name: NeurixControl-Windows-x64
@@ -42,24 +37,31 @@ jobs:
           sha256sum *.exe > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish GitHub Release v1.0.0
-        uses: softprops/action-gh-release@v3
+      - name: Publish GitHub Release v1.0.1
+        uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          target_commitish: 95e8ff9adcc319436738588ab4d859c23395a2af
-          name: NeurixControl 1.0.0
+          tag_name: v1.0.1
+          target_commitish: main
+          name: NeurixControl 1.0.1
           draft: false
           prerelease: false
           fail_on_unmatched_files: true
           overwrite_files: true
           body: |
-            ## NeurixControl 1.0.0 — Windows x64
+            ## NeurixControl 1.0.1 — Windows x64
 
-            This release includes the desktop installer and portable executable.
+            This release includes the desktop installer, portable executable, local engine, native model service, and the checkpoint created by the associated training run.
 
-            **Important model status:** this build includes a small synthetic bootstrap checkpoint trained on simulated demo interfaces. It has not passed evaluation on real desktop screens, so AI computer-use inference remains disabled. Do not treat this experimental checkpoint as a general or autonomous desktop-control model.
+            ### Runtime updates
+            - Approval IDs are consumed before an OS action starts, preventing duplicate execution from concurrent/replayed approval requests.
+            - URL opening is restricted to valid HTTP(S) destinations without embedded credentials.
+            - Training can resume using the model configuration stored in its checkpoint.
+            - The Windows build is chained to the successful training run so the checkpoint is included in the package.
 
-            The release assets include SHA256 checksums. The app is currently unsigned, so Windows SmartScreen may show an unsigned-app warning.
+            ### Model status
+            The included native checkpoint is a 12-example synthetic bootstrap. It has not passed held-out evaluation on real desktop screens; AI computer-use task inference therefore remains disabled. This is an experimental runtime release, not a production-capable computer-use model.
+
+            The release is unsigned; Windows SmartScreen may display an unsigned-app warning. SHA256 checksums are included.
           files: |
             release/*.exe
             release/SHA256SUMS.txt

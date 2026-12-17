@@ -17,7 +17,7 @@ export default function App(){
  return <main className="shell">
   <aside className="rail"><div className="brand-mark"><Command size={21}/></div><div className="rail-line"/><div className="rail-icon active"><Monitor size={18}/></div><div className="rail-icon"><Activity size={18}/></div><div className="rail-spacer"/><div className="rail-icon"><ShieldCheck size={18}/></div><div className="avatar">N</div></aside>
   <section className="workspace">
-   <header className="topbar"><div><div className="brand-name">neurix<span>control</span></div><div className="version">LOCAL AGENT <b>1.0.0</b></div></div><div className="topbar-right"><span className={`connection ${connection}`}><i/>{connection==="online"?"Agent connected":connection==="offline"?"Agent offline":"Connecting"}</span><button className="icon-button" onClick={()=>void checkHealth()} title="Refresh"><RefreshCw size={16}/></button></div></header>
+   <header className="topbar"><div><div className="brand-name">neurix<span>control</span></div><div className="version">LOCAL AGENT <b>1.0.1</b></div></div><div className="topbar-right"><span className={`connection ${connection}`}><i/>{connection==="online"?"Agent connected":connection==="offline"?"Agent offline":"Connecting"}</span><button className="icon-button" onClick={()=>void checkHealth()} title="Refresh"><RefreshCw size={16}/></button></div></header>
    <div className="content">
     <section className="intro"><div className="eyebrow"><span className="eyebrow-dot"/> PERSONAL COMPUTER AGENT</div><h1>Make your computer<br/><em>work with you.</em></h1><p className="lead">Describe the task. NeurixControl observes your desktop, plans the next step, and asks before changing anything.</p></section>
     <section className="status-grid">

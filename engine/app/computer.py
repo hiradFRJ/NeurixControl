@@ -64,8 +64,16 @@ def launch_app(app_id:str) -> dict[str,Any]:
     return {"ok":True,"action":"launch_app","app_id":app_id}
 
 def open_url(url:str) -> dict[str,Any]:
+    if not isinstance(url,str) or not url or len(url)>2048:
+        raise ValueError("URL must contain 1 to 2048 characters.")
     parsed=urlparse(url)
-    if parsed.scheme not in {"http","https"} or not parsed.netloc: raise ValueError("Only fully-qualified http(s) URLs can be opened.")
+    try:
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError("URL contains an invalid port.") from exc
+    if (parsed.scheme.lower() not in {"http","https"} or not parsed.hostname
+            or parsed.username is not None or parsed.password is not None):
+        raise ValueError("Only fully-qualified http(s) URLs without embedded credentials can be opened.")
     webbrowser.open(url,new=2)
     return {"ok":True,"action":"open_url","host":parsed.hostname}
 

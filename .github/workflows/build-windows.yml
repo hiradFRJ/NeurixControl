@@ -1,20 +1,9 @@
 name: Build Windows App
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "apps/**"
-      - "engine/**"
-      - "model/**"
-      - "docs/WINDOWS_BUILD.md"
-      - ".github/workflows/build-windows.yml"
-  workflow_dispatch:
   workflow_run:
     workflows: ["Train Neurix Model"]
     types: [completed]
-  release:
-    types: [published]
 
 permissions:
   actions: read
@@ -22,14 +11,14 @@ permissions:
 
 jobs:
   package:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
+
       - name: Download trained Neurix checkpoint
-        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
         uses: actions/download-artifact@v4
         with:
           name: Neurix-Native-Checkpoint
@@ -37,10 +26,22 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
           repository: ${{ github.repository }}
+
+      - name: Verify the bundled checkpoint exists
+        shell: pwsh
+        run: |
+          if (!(Test-Path "model/checkpoints/neurixcontrol.pt")) {
+            throw "The trained Neurix checkpoint is missing."
+          }
+          if (!(Test-Path "model/checkpoints/training-summary.json")) {
+            throw "The training summary is missing."
+          }
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
       - name: Install Python build dependencies
         shell: pwsh
         run: |
@@ -48,34 +49,40 @@ jobs:
           pip install -r engine/requirements.txt pyinstaller
           pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4,<3"
           pip install "fastapi>=0.115,<1" "uvicorn[standard]>=0.30,<1" "pillow>=10,<12"
+
       - name: Build Python engine executable
         shell: pwsh
         run: |
           pyinstaller --noconfirm --clean --onedir --name NeurixEngine --distpath artifacts/windows --workpath artifacts/work/engine --paths engine --collect-all pyautogui --collect-all pyperclip --hidden-import uvicorn.logging --hidden-import uvicorn.loops.auto --hidden-import uvicorn.protocols.http.auto --hidden-import uvicorn.lifespan.on engine/run_server.py
+
       - name: Build native Neurix model executable
         shell: pwsh
         run: |
           pyinstaller --noconfirm --clean --onedir --name NeurixModel --distpath artifacts/windows --workpath artifacts/work/model --paths model --collect-all torch --collect-all PIL --hidden-import uvicorn.logging --hidden-import uvicorn.loops.auto --hidden-import uvicorn.protocols.http.auto --hidden-import uvicorn.lifespan.on model/run_server.py
-      - name: Prepare optional model checkpoint
+
+      - name: Prepare required model checkpoint
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force artifacts/windows/model-data | Out-Null
-          if (Test-Path "model/checkpoints/neurixcontrol.pt") {
-            Copy-Item "model/checkpoints/neurixcontrol.pt" "artifacts/windows/model-data/neurixcontrol.pt"
-          }
+          Copy-Item "model/checkpoints/neurixcontrol.pt" "artifacts/windows/model-data/neurixcontrol.pt"
+          Copy-Item "model/checkpoints/training-summary.json" "artifacts/windows/model-data/training-summary.json"
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+
       - name: Build dashboard
         working-directory: apps/dashboard
         run: |
           npm install
           npm run build
+
       - name: Package Windows installer and portable EXE
         working-directory: apps/desktop
         run: |
           npm install
           npm run dist
+
       - name: Upload Windows executables
         uses: actions/upload-artifact@v4
         with:
@@ -83,8 +90,3 @@ jobs:
           path: release/*.exe
           if-no-files-found: error
           retention-days: 30
-      - name: Attach executables to GitHub Release
-        if: github.event_name == 'release'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: release/*.exe

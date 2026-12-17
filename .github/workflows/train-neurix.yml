@@ -4,8 +4,11 @@ on:
   push:
     branches: [main]
     paths:
-      - "scripts/generate_neurix_bootstrap.py"
-      - "model/neurix_model/train.py"
+      - "apps/**"
+      - "engine/**"
+      - "model/**"
+      - "scripts/**"
+      - "docs/WINDOWS_BUILD.md"
       - ".github/workflows/train-neurix.yml"
   workflow_dispatch:
     inputs:

@@ -99,26 +99,35 @@ class AgentRuntime:
         task=self.get_task(task_id); pending=task.pending_action
         if task.status!="waiting_approval" or not pending: raise ValueError("No action is waiting for approval.")
         if approval_id!=pending["approval_id"]: raise ValueError("Approval ID does not match.")
+
+        # Consume the approval before awaiting the OS action. This makes approval IDs
+        # single-use and prevents concurrent/replayed requests from duplicating an action.
+        task.pending_action=None
+        task.status="running"
         try:
             result=await execute_tool(pending["tool"],pending["arguments"])
+            if task.stop_requested or task.status=="stopped": return task
             task.step_count+=1
             task.steps.append({"tool":pending["tool"],"status":"completed","result":self._safe_result(result)})
             task.messages.append({"role":"tool","tool_call_id":pending["call_id"],"content":self._tool_content(result)})
         except Exception as exc:
+            if task.stop_requested or task.status=="stopped": return task
             task.messages.append({"role":"tool","tool_call_id":pending["call_id"],"content":json.dumps({"error":str(exc)})})
             task.steps.append({"tool":pending["tool"],"status":"error","result":str(exc)})
-        task.pending_action=None
-        asyncio.create_task(self._advance(task))
+        if not task.stop_requested:
+            asyncio.create_task(self._advance(task))
         return task
 
     async def reject(self,task_id:str,approval_id:str|None)->AgentTask:
         task=self.get_task(task_id); pending=task.pending_action
         if task.status!="waiting_approval" or not pending: raise ValueError("No action is waiting for approval.")
         if approval_id!=pending["approval_id"]: raise ValueError("Approval ID does not match.")
+        task.pending_action=None
+        task.status="running"
         task.messages.append({"role":"tool","tool_call_id":pending["call_id"],"content":json.dumps({"rejected":True,"reason":"User declined. Do not repeat this action."})})
         task.steps.append({"tool":pending["tool"],"status":"rejected","result":"User declined the action."})
-        task.pending_action=None
-        asyncio.create_task(self._advance(task))
+        if not task.stop_requested:
+            asyncio.create_task(self._advance(task))
         return task
 
     def stop(self,task_id:str)->AgentTask:

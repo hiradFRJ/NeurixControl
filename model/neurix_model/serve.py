@@ -17,7 +17,7 @@ tokenizer = ByteTokenizer()
 model: NeurixModel | None = None
 training_stage = "missing"
 ready_for_desktop_control = False
-app = FastAPI(title="NeurixControl Native Model", version="1.0.0")
+app = FastAPI(title="NeurixControl Native Model", version="1.0.1")
 
 @app.on_event("startup")
 async def startup():
@@ -107,7 +107,7 @@ def image_tensor(data_url: str | None, config: ModelConfig):
 async def health():
     return {"ok": True, "loaded": model is not None and ready_for_desktop_control,
             "checkpoint_loaded": model is not None, "ready": ready_for_desktop_control,
-            "training_stage": training_stage, "model": "neurixcontrol-native", "device": DEVICE,
+            "training_stage": training_stage, "model": "neurixcontrol-native", "version": "1.0.1", "device": DEVICE,
             "checkpoint": str(CHECKPOINT)}
 
 @app.post("/v1/chat/completions")

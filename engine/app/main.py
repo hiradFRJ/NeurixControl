@@ -9,7 +9,7 @@ from .config import settings
 from .schemas import CreateTaskRequest, TaskActionRequest, TaskSnapshot
 from .security import enforce_local_access
 
-app=FastAPI(title="NeurixControl Local Agent",version="1.0.0")
+app=FastAPI(title="NeurixControl Local Agent",version="1.0.1")
 app.add_middleware(CORSMiddleware,allow_origins=[
  "http://127.0.0.1:5173","http://localhost:5173","http://127.0.0.1:4173","http://localhost:4173"],
  allow_credentials=False,allow_methods=["GET","POST","OPTIONS"],allow_headers=["Authorization","Content-Type"])
@@ -39,7 +39,7 @@ async def health():
             model_training_stage = str(model_health.get("training_stage", "unknown"))
     except Exception:
         model_loaded = False
-    return {"ok":True,"service":"NeurixControl","version":"1.0.0",
+    return {"ok":True,"service":"NeurixControl","version":"1.0.1",
       "provider_configured":model_loaded,"model_loaded":model_loaded,
       "model_checkpoint_loaded":model_checkpoint_loaded,"model_training_stage":model_training_stage,
       "computer":system_info()}

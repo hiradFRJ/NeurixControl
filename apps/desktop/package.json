@@ -1,8 +1,8 @@
 {
   "name": "neurixcontrol-desktop",
   "private": true,
-  "version": "1.0.0",
-  "description": "NeurixControl 1.0.0 - locally running computer-use agent runtime",
+  "version": "1.0.1",
+  "description": "NeurixControl 1.0.1 - local-first, human-supervised desktop agent runtime",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
@@ -15,18 +15,48 @@
   "build": {
     "appId": "ir.neurix.control",
     "productName": "NeurixControl",
-    "directories": { "output": "../../release" },
-    "files": ["main.cjs", "package.json"],
+    "directories": {
+      "output": "../../release"
+    },
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
     "extraResources": [
-      { "from": "../dashboard/dist", "to": "dashboard" },
-      { "from": "../../artifacts/windows/NeurixEngine", "to": "backend/NeurixEngine" },
-      { "from": "../../artifacts/windows/NeurixModel", "to": "backend/NeurixModel" },
-      { "from": "../../artifacts/windows/model-data", "to": "model-data", "filter": ["**/*"] }
+      {
+        "from": "../dashboard/dist",
+        "to": "dashboard"
+      },
+      {
+        "from": "../../artifacts/windows/NeurixEngine",
+        "to": "backend/NeurixEngine"
+      },
+      {
+        "from": "../../artifacts/windows/NeurixModel",
+        "to": "backend/NeurixModel"
+      },
+      {
+        "from": "../../artifacts/windows/model-data",
+        "to": "model-data",
+        "filter": [
+          "**/*"
+        ]
+      }
     ],
     "win": {
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "nsis": {
