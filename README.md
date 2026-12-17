@@ -1,49 +1,41 @@
-# NeurixControl
+# NeurixControl 1.0.0
 
-NeurixControl is a local-first computer-use AI agent for Windows, built around the native Neurix vision-language model. The intended delivery is a Windows installer and a portable executable.
+NeurixControl is a local-first Windows desktop agent runtime with a native, from-scratch vision-language model architecture. The 1.0.0 release packages the desktop UI, local API engine, and model inference service.
 
-> Research/MVP status: the software and training pipeline are implemented, but a useful model checkpoint still requires reviewed training data and actual training. An untrained build opens but cannot perform AI tasks yet.
+> **Model status:** the application/runtime is implemented, but this repository does not yet include a trained and evaluated model checkpoint. The app launches and clearly disables AI task execution until a valid checkpoint is installed. Version 1.0.0 must not be mistaken for a trained, production-capable computer-use model.
 
 ## Project components
-- model/: Neurix's from-scratch vision-language transformer, byte tokenizer, dataset validator, trainer and local inference server.
-- engine/: local agent runtime and Windows computer-control adapter.
-- apps/dashboard/: React web UI.
-- apps/desktop/: Electron desktop shell and Windows packaging.
-- docs/: architecture, setup, safety, and model-training guides.
+- `model/`: native vision-language Transformer, byte tokenizer, dataset validator, trainer, and local inference server. It starts from random weights; no third-party pretrained weights are included.
+- `engine/`: local agent runtime, approval queue, and Windows computer-control adapter.
+- `apps/dashboard/`: React dashboard.
+- `apps/desktop/`: Electron Windows desktop shell and packaging.
+- `docs/`: architecture, safety, Windows packaging, and model-training guidance.
 
-## Windows app output
-GitHub Actions workflow **Build Windows App** creates:
-- `NeurixControl Setup 0.1.0.exe`: guided Windows installer.
-- `NeurixControl 0.1.0.exe`: portable Windows executable.
-- The package contains the Electron UI and bundled Python engine/model servers.
-- If `model/checkpoints/neurixcontrol.pt` exists at build time, it is included. Otherwise the app starts with a clear "model not trained/installed" state.
+## Windows x64 outputs
+GitHub Actions workflow **Build Windows App** produces:
+- `NeurixControl Setup 1.0.0.exe` — guided installer.
+- `NeurixControl 1.0.0.exe` — portable executable.
 
-Download build artifacts from the Actions run named **Build Windows App**. For a tagged version, installers are attached to a GitHub Release.
+The package includes the Electron UI and bundled Python engine/model services. When an evaluated checkpoint is present at build time, it is included. Without it, the application opens in model-unavailable mode and computer-use tasks remain disabled.
+
+Download the Windows package from the **NeurixControl-Windows-x64** artifact attached to the latest successful **Build Windows App** workflow run.
+
+## Train and evaluate the native model
+A useful vision-language computer-use model cannot be obtained from source code alone. Training requires a reviewed dataset of examples containing instructions, sanitized screenshots, and correct expected responses/actions, plus compute and held-out evaluation.
+
+See [docs/MODEL_TRAINING.md](docs/MODEL_TRAINING.md) for the dataset format and local workflow. The hosted GitHub Actions training runner uses CPU and is intended for small experiments, not large-scale pretraining. Do not collect or commit screenshots containing passwords, authentication codes, payment details, private messages, or personal records.
 
 ## Run from source
 Requirements: Windows 10/11, Python 3.11+, Node.js 20+.
 
-1. Install model dependencies and train:
-   ```powershell
-   cd model
-   py -3.11 -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   python -m neurix_model.prepare_dataset --data data/train.jsonl
-   python -m neurix_model.train --data data/train.jsonl --output checkpoints/neurixcontrol.pt
-   uvicorn neurix_model.serve:app --host 127.0.0.1 --port 8100
-   ```
-2. In a separate terminal, install and start the agent:
-   ```powershell
-   cd engine
-   py -3.11 -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   uvicorn app.main:app --host 127.0.0.1 --port 8000
-   ```
-3. Start the dashboard with `npm install` and `npm run dev` in apps/dashboard.
-
-See [docs/MODEL_TRAINING.md](docs/MODEL_TRAINING.md) and [docs/WINDOWS_BUILD.md](docs/WINDOWS_BUILD.md).
+See [docs/WINDOWS_BUILD.md](docs/WINDOWS_BUILD.md) for the Windows package workflow and [docs/MODEL_TRAINING.md](docs/MODEL_TRAINING.md) for model training.
 
 ## Safety
-Computer-changing actions require a visible approval. The local API binds to 127.0.0.1. The agent has no arbitrary shell-execution tool. Use only on computers and accounts you are authorized to control.
+- The local API binds to `127.0.0.1`.
+- Computer-changing actions require visible user approval.
+- The agent does not expose an arbitrary shell-execution tool.
+- Use only on computers and accounts you are authorized to control.
+- Review every screen-capture/training dataset locally and remove sensitive information before use.
+
+## Version
+Current desktop and dashboard version: **1.0.0**.
