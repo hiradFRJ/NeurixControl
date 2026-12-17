@@ -42,6 +42,9 @@ class NeurixModel(nn.Module):
         self.patch = nn.Conv2d(3, c.hidden_size, c.patch_size, stride=c.patch_size)
         self.vision_pos = nn.Parameter(torch.randn(1, patches, c.hidden_size) * 0.02)
         self.token = nn.Embedding(c.vocab_size, c.hidden_size, padding_idx=0)
+        nn.init.normal_(self.token.weight, mean=0.0, std=0.02)
+        with torch.no_grad():
+            self.token.weight[0].zero_()
         self.text_pos = nn.Parameter(torch.randn(1, c.max_text_length, c.hidden_size) * 0.02)
         self.blocks = nn.ModuleList([Block(c) for _ in range(c.num_layers)])
         self.norm = RMSNorm(c.hidden_size)
