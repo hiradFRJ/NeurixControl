@@ -1,4 +1,4 @@
-import base64, io, json, os, re, uuid, ipaddress
+import base64, io, json, os, uuid, ipaddress
 from pathlib import Path
 from typing import Any
 import torch
@@ -8,6 +8,7 @@ from PIL import Image
 from .config import ModelConfig
 from .network import NeurixModel
 from .tokenizer import ByteTokenizer
+from .tool_calls import parse_tool_call
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKPOINT = Path(os.getenv("NEURIX_MODEL_CHECKPOINT", str(ROOT / "checkpoints" / "neurixcontrol.pt")))
@@ -73,22 +74,38 @@ def messages_to_prompt(messages: list[dict[str, Any]], tools: list[dict[str, Any
                     {"name": fn.get("name"), "arguments": fn.get("arguments")}, ensure_ascii=False))
     return "\n".join(lines) + "\nASSISTANT:", image_url
 
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_IMAGE_PIXELS = 40_000_000
+
+
 def image_tensor(data_url: str | None, config: ModelConfig):
     try:
-        if data_url and data_url.startswith("data:image/"):
-            raw = base64.b64decode(data_url.split(",", 1)[1], validate=True)
-            image = Image.open(io.BytesIO(raw)).convert("RGB")
+        if data_url:
+            if not isinstance(data_url, str) or len(data_url) > (MAX_IMAGE_BYTES * 4 // 3 + 1024):
+                raise HTTPException(status_code=413, detail="Image payload is too large")
+            if not data_url.startswith("data:image/") or ";base64," not in data_url:
+                raise HTTPException(status_code=400, detail="Image must be a base64 data URL")
+            encoded = data_url.split(",", 1)[1]
+            raw = base64.b64decode(encoded, validate=True)
+            if len(raw) > MAX_IMAGE_BYTES:
+                raise HTTPException(status_code=413, detail="Image payload is too large")
+            with Image.open(io.BytesIO(raw)) as source:
+                if source.width * source.height > MAX_IMAGE_PIXELS:
+                    raise HTTPException(status_code=413, detail="Image dimensions are too large")
+                image = source.convert("RGB")
         else:
             image = Image.new("RGB", (config.image_size, config.image_size), (0, 0, 0))
+    except HTTPException:
+        raise
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid image: {exc}") from exc
+        raise HTTPException(status_code=400, detail="Invalid image payload") from exc
     image = image.resize((config.image_size, config.image_size))
     pixels = torch.tensor(list(image.getdata()), dtype=torch.float32)
     return (pixels.view(config.image_size, config.image_size, 3).permute(2, 0, 1) / 127.5 - 1).unsqueeze(0).to(DEVICE)
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "loaded": model is not None and ready_for_desktop_control,
+    return {"ok": True, "loaded": model is not None,
             "checkpoint_loaded": model is not None, "ready": ready_for_desktop_control,
             "training_stage": training_stage, "model": "neurixcontrol-native", "device": DEVICE,
             "checkpoint": str(CHECKPOINT)}
@@ -107,26 +124,27 @@ async def chat_completions(payload: dict[str, Any]):
     if len(ids_list) + 1 > model.config.max_text_length:
         raise HTTPException(status_code=400, detail="Prompt too long for current model context")
     ids = torch.tensor([ids_list], dtype=torch.long, device=DEVICE)
+    try:
+        requested_tokens = int(payload.get("max_tokens", 160))
+    except (TypeError, ValueError):
+        requested_tokens = 160
+    max_new_tokens = max(1, min(requested_tokens, 256))
     with torch.inference_mode():
         generated = model.generate(image_tensor(image_url, model.config), ids,
-                                   max_new_tokens=min(int(payload.get("max_tokens", 160)), 256))
+                                   max_new_tokens=max_new_tokens)
     answer = tokenizer.decode(generated[0, len(ids_list):].tolist()).strip()
-    match = re.search(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", answer, flags=re.DOTALL)
-    if match:
-        try:
-            action = json.loads(match.group(1))
-            name, arguments = action["name"], action.get("arguments", {})
-            allowed = {t.get("function", {}).get("name") for t in payload.get("tools") or []}
-            if name not in allowed or not isinstance(arguments, dict):
-                raise ValueError("Tool action is not in the caller's allowlist")
+    try:
+        action = parse_tool_call(answer, payload.get("tools") or [])
+        if action is None:
+            message, finish = {"role": "assistant", "content": answer or "No response generated."}, "stop"
+        else:
             message = {"role": "assistant", "content": None, "tool_calls": [{
                 "id": "call_" + uuid.uuid4().hex[:20], "type": "function",
-                "function": {"name": name, "arguments": json.dumps(arguments, ensure_ascii=False)}}]}
+                "function": {"name": action["name"],
+                             "arguments": json.dumps(action["arguments"], ensure_ascii=False)}}]}
             finish = "tool_calls"
-        except (KeyError, ValueError, json.JSONDecodeError):
-            message, finish = {"role": "assistant", "content": "I could not produce a valid permitted tool action."}, "stop"
-    else:
-        message, finish = {"role": "assistant", "content": answer or "No response generated."}, "stop"
+    except ValueError:
+        message, finish = {"role": "assistant", "content": "I could not produce a valid permitted tool action."}, "stop"
     return {"id": "chatcmpl-" + uuid.uuid4().hex, "object": "chat.completion",
             "choices": [{"index": 0, "message": message, "finish_reason": finish}],
             "model": "neurixcontrol-native"}
