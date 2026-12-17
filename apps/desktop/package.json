@@ -1,8 +1,8 @@
 {
   "name": "neurixcontrol-desktop",
   "private": true,
-  "version": "0.1.0",
-  "description": "NeurixControl - locally running computer-use AI agent",
+  "version": "1.0.0",
+  "description": "NeurixControl 1.0.0 - locally running computer-use agent runtime",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
