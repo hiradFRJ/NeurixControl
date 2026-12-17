@@ -1,8 +1,9 @@
-import base64, io, json, os, re, uuid
+import base64, io, json, os, re, uuid, ipaddress
 from pathlib import Path
 from typing import Any
 import torch
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from PIL import Image
 from .config import ModelConfig
 from .network import NeurixModel
@@ -27,8 +28,12 @@ async def startup():
 @app.middleware("http")
 async def loopback_only(request: Request, call_next):
     host = request.client.host if request.client else ""
-    if host not in {"127.0.0.1", "::1", "localhost"}:
-        raise HTTPException(status_code=403, detail="Native model server is local-only")
+    try:
+        local = ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        local = False
+    if not local:
+        return JSONResponse(status_code=403, content={"detail": "Native model server is local-only"})
     return await call_next(request)
 
 def messages_to_prompt(messages: list[dict[str, Any]], tools: list[dict[str, Any]]):
@@ -37,7 +42,8 @@ def messages_to_prompt(messages: list[dict[str, Any]], tools: list[dict[str, Any
         definitions = []
         for tool in tools:
             fn = tool.get("function", {})
-            definitions.append({"name": fn.get("name"), "description": fn.get("description"), "parameters": fn.get("parameters")})
+            definitions.append({"name": fn.get("name"), "description": fn.get("description"),
+                                "parameters": fn.get("parameters")})
         lines.append("AVAILABLE TOOLS: " + json.dumps(definitions, ensure_ascii=False))
         lines.append('To call a tool output: <tool_call>{"name":"tool_name","arguments":{}}</tool_call>')
         lines.append("Use only listed tools. Otherwise answer in text.")
@@ -53,6 +59,13 @@ def messages_to_prompt(messages: list[dict[str, Any]], tools: list[dict[str, Any
                 elif item.get("type") == "image_url":
                     image_url = item.get("image_url", {}).get("url")
             lines.append(role + ": " + " ".join(parts))
+        elif content is not None:
+            lines.append(role + ": " + json.dumps(content, ensure_ascii=False))
+        if role == "ASSISTANT" and message.get("tool_calls"):
+            for call in message["tool_calls"]:
+                fn = call.get("function", {})
+                lines.append("ASSISTANT PREVIOUS TOOL CALL: " + json.dumps(
+                    {"name": fn.get("name"), "arguments": fn.get("arguments")}, ensure_ascii=False))
     return "\n".join(lines) + "\nASSISTANT:", image_url
 
 def image_tensor(data_url: str | None, config: ModelConfig):

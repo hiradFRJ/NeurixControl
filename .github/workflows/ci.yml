@@ -19,6 +19,19 @@ jobs:
       - name: Run tests
         working-directory: engine
         run: pytest -q
+  model-syntax:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile model source
+        run: python -m compileall -q model/neurix_model
+      - name: Test byte tokenizer
+        env:
+          PYTHONPATH: model
+        run: python -m unittest discover -s model/tests -p "test_*.py"
   dashboard-build:
     runs-on: windows-latest
     steps:
