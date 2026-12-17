@@ -36,7 +36,8 @@ class AgentRuntime:
 
     async def _ask_model(self,task:AgentTask)->dict[str,Any]:
         headers={"Authorization":f"Bearer {settings.ai_api_key}","Content-Type":"application/json"}
-        payload={"model":settings.ai_model,"messages":task.messages,"tools":TOOL_SCHEMAS,"tool_choice":"auto","temperature":0.2}
+        payload={"model":settings.ai_model,"messages":task.messages,"tools":TOOL_SCHEMAS,
+                 "tool_choice":"auto","parallel_tool_calls":False,"temperature":0.2}
         async with httpx.AsyncClient(timeout=90) as client:
             response=await client.post(settings.ai_base_url+"/chat/completions",headers=headers,json=payload)
             response.raise_for_status()
@@ -56,28 +57,29 @@ class AgentRuntime:
                     task.result=message.get("content") or "Task finished."
                     task.status="completed"
                     return
-                for call in calls:
-                    fn=call.get("function",{}); name=fn.get("name",""); call_id=call.get("id",str(uuid.uuid4()))
-                    try:
-                        args=json.loads(fn.get("arguments") or "{}")
-                        if not isinstance(args,dict): raise ValueError("Tool arguments must be a JSON object.")
-                        if requires_approval(name):
-                            task.pending_action={"approval_id":str(uuid.uuid4()),"tool":name,"arguments":args,
-                              "call_id":call_id,"summary":self._summary(name,args)}
-                            task.status="waiting_approval"
-                            return
-                        result=await execute_tool(name,args)
-                        task.step_count+=1
-                        task.steps.append({"tool":name,"status":"completed","result":self._safe_result(result)})
-                        task.messages.append({"role":"tool","tool_call_id":call_id,"content":self._tool_content(result)})
-                        if name=="computer_screenshot":
-                            task.messages.append({"role":"user","content":[
-                              {"type":"text","text":"Current desktop screenshot follows. Interpret only the visible UI."},
-                              {"type":"image_url","image_url":{"url":result["image_data_url"]}}]})
-                    except Exception as exc:
-                        task.messages.append({"role":"tool","tool_call_id":call_id,"content":json.dumps({"error":str(exc)})})
-                        task.steps.append({"tool":name or "unknown","status":"error","result":str(exc)})
-                        task.step_count+=1
+                # Ask for a single tool call at a time so every action has its own approval/result.
+                call=calls[0]
+                fn=call.get("function",{}); name=fn.get("name",""); call_id=call.get("id",str(uuid.uuid4()))
+                try:
+                    args=json.loads(fn.get("arguments") or "{}")
+                    if not isinstance(args,dict): raise ValueError("Tool arguments must be a JSON object.")
+                    if requires_approval(name):
+                        task.pending_action={"approval_id":str(uuid.uuid4()),"tool":name,"arguments":args,
+                          "call_id":call_id,"summary":self._summary(name,args)}
+                        task.status="waiting_approval"
+                        return
+                    result=await execute_tool(name,args)
+                    task.step_count+=1
+                    task.steps.append({"tool":name,"status":"completed","result":self._safe_result(result)})
+                    task.messages.append({"role":"tool","tool_call_id":call_id,"content":self._tool_content(result)})
+                    if name=="computer_screenshot":
+                        task.messages.append({"role":"user","content":[
+                          {"type":"text","text":"Current desktop screenshot follows. Interpret only the visible UI."},
+                          {"type":"image_url","image_url":{"url":result["image_data_url"]}}]})
+                except Exception as exc:
+                    task.messages.append({"role":"tool","tool_call_id":call_id,"content":json.dumps({"error":str(exc)})})
+                    task.steps.append({"tool":name or "unknown","status":"error","result":str(exc)})
+                    task.step_count+=1
             if task.status=="running":
                 task.status="completed"
                 task.result="Reached the configured step limit. Review the screen before continuing."
